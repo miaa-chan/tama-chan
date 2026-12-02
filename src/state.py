@@ -18,6 +18,7 @@ def default_state():
         "happiness": 100,
         "energy": 100,
         "sleeping": False,
+        "nightmare": False,
         "sleep_started": None,
         "last_seen": now,
         "last_tick": now,
