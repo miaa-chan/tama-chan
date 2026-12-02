@@ -86,6 +86,7 @@ def init_colors():
 KEYS = [
     ("f", "feed"), ("p", "pet"), ("l", "play"), ("s", "sleep"),
     ("k", "poke"), ("h", "hug"), ("t", "trick"), ("o", "fortune"),
+    ("w", "wake")
 ]
 COMMAND_FOR_KEY = {ord(key): command for key, command in KEYS}
 
@@ -293,7 +294,7 @@ def draw_stage(win, rect, ui):
 
 
 def draw_dialogue(win, rect, ui):
-    y, x, h, w = header(win, rect, "tama says")
+    y, x, h, w = header(win, rect, "logs")
     message = ui.log[-1] if ui.log else ""               # only her latest message
     lines = []
     for raw in message.splitlines():

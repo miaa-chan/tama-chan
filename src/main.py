@@ -25,6 +25,7 @@ ACTIONS = {
     "poke": pet.poke,
     "hug": pet.hug,
     "trick": pet.trick,
+    "wake": pet.wake,
 }
 
 
@@ -76,7 +77,7 @@ def run_command(command):
 
     elif command == "version":
         print(art.normal)
-        print(f"Tama-chan v{VERSION}")
+        print(f"Tama-chan {VERSION}")
 
     elif command == "update":
         update.run()

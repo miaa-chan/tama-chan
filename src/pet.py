@@ -18,9 +18,10 @@ SLEEPY_BELOW = 70            # she only agrees to sleep under this energy
 LOW_ENERGY_THRESHOLD = 30    # too tired to play
 TIRED_THRESHOLD = 20         # too tired to be poked or hugged
 
-# dices 
+# dices
 TRICK_DICE = random.randint(0, 1)
 CANDY_DICE = random.randint(0, 1)
+NIGHTMARE_DICE = random.randint(1,6)
 
 # command responses
 FEED_MESSAGES = [
@@ -100,8 +101,7 @@ def tick(data, now=None):
 
     - While she's asleep nothing decays, and she wakes up once SLEEP_DURATION has passed.
     - Only time she was actually AWAKE counts as decay, including the stretch after she woke up on her own.
-    - Stats stay as unrounded floats so frequent check-ins can't swallow the fractions; round only when displaying.
-    """
+    - Stats stay as unrounded floats so frequent check-ins can't swallow the fractions; round only when displaying."""
     now = now or datetime.datetime.now()
     awake_from = _parse_time(data.get("last_tick")) or now
 
@@ -132,7 +132,7 @@ def tick(data, now=None):
 
 
 def _sleeping_reply(data):
-    """If she's asleep, show her sleeping and return a message; otherwise None."""
+    # If she's asleep, show her sleeping and return a message; otherwise None.
     if data.get("sleeping", False):
         print(art.sleepy)
         return "Shh... Tama-chan is sleeping. zzz..."
@@ -202,9 +202,32 @@ def sleep(data):
     data["sleeping"] = True
     data["sleep_started"] = time.time()
 
+    # If nightmare is triggered
+    if (NIGHTMARE_DICE == 5):
+        print(art.shy)
+        data["nightmare"] = True
+        return "Tama-chan went to sleep... but she's having a nightmare. Wake her up >.<"
+
     print(art.sleepy)
     return "Tama-chan went to sleep. zzz..."
 
+# wake
+def wake(data):
+    if not data.get("sleeping", False):
+        print(art.confused)
+        return "Tama-chan is already awake..."
+
+    if data["energy"] <= TIRED_THRESHOLD:
+        if data["nightmare"] == True:
+            data["sleeping"] = False
+            print(art.loved)
+            return "You woke Tama-chan from a nightmare, she appreciated it :3"
+        else:
+            print(art.annoyed)
+            return "Tama-chan is too tired to wake up right now, please let her sleep >.<"
+
+    data["sleeping"] = False
+    return "Tama-chan has been woken up."
 
 # poke
 def poke(data):
