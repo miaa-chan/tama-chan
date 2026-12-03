@@ -10,6 +10,9 @@ STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.jso
 
 STAT_KEYS = ("hunger", "happiness", "energy")
 
+MAX_CANDY = 64
+MAX_GIFTS = 8
+
 
 def default_state():
     now = datetime.datetime.now().isoformat()
@@ -23,6 +26,7 @@ def default_state():
         "last_seen": now,
         "last_tick": now,
         "candy": 0,
+        "gifts": 0,
     }
 
 
@@ -54,9 +58,16 @@ def _repair(loaded):
     # candy is a whole number from 0-64; anything else resets back to 0
     candy = state["candy"]
     if _is_number(candy) and math.isfinite(candy):
-        state["candy"] = max(0, min(64, int(candy)))
+        state["candy"] = max(0, min(MAX_CANDY, int(candy)))
     else:
         state["candy"] = defaults["candy"]
+
+    # unopened gifts: also a whole number, 0-MAX_GIFTS
+    gifts = state["gifts"]
+    if _is_number(gifts) and math.isfinite(gifts):
+        state["gifts"] = max(0, min(MAX_GIFTS, int(gifts)))
+    else:
+        state["gifts"] = defaults["gifts"]
 
     # sleep checker
     if not isinstance(state["sleeping"], bool):
@@ -67,6 +78,10 @@ def _repair(loaded):
         state["sleeping"] = False
     if not state["sleeping"]:
         state["sleep_started"] = None
+
+    # nightmares only exist while she's asleep
+    if not isinstance(state["nightmare"], bool) or not state["sleeping"]:
+        state["nightmare"] = False
 
     return state
 
@@ -85,8 +100,7 @@ def load_state():
 
 
 def save_state(data):
-    # write to a temp file then swap it in, so a crash mid-write
-    # can't leave her save file half-written
+    # write to a temp file then swap it in, so any crash mid-write does not leave her save file half-written
     tmp_path = STATE_FILE + ".tmp"
     with open(tmp_path, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=4)

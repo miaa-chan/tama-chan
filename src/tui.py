@@ -40,6 +40,7 @@ except locale.Error:
 
 HUNGRY_AT = 70
 CANDY_MAX = 64
+GIFT_MAX = 8
 REACTION_SECONDS = 3     # how long the face of an action stays before she goes back to idle
 FRAME_MS = 100           # screen is redrawn every 100 ms 
 STATE_REFRESH = 0.5      # the save file is re-read at most every 0.5 s
@@ -51,7 +52,7 @@ WIDE_MIN_W = 96          # from this width on: 3 columns, below: 2 columns
 ANIM_W, ANIM_H = 26, 8   # frames are always drawn on this area.
 DECOR_H = 2              # rows of the decoration strip above the animation area
 DIALOGUE_MIN_H = 5       # rows of the dialogue area (header included) in the smallest terminal
-STATS_H = 7              # rows of the stats area (header + 4 gauges + blank + status)
+STATS_H = 8              # rows of the stats area (header + 4 gauges + gifts + blank + status)
 
 
 # ====================================================================
@@ -85,7 +86,7 @@ def init_colors():
 # footer and key handling are both defined here
 KEYS = [
     ("f", "feed"), ("p", "pet"), ("l", "play"), ("s", "sleep"),
-    ("k", "poke"), ("h", "hug"), ("t", "trick"), ("o", "fortune"),
+    ("k", "poke"), ("h", "hug"), ("g", "gifts"), ("o", "fortune"),
     ("w", "wake")
 ]
 COMMAND_FOR_KEY = {ord(key): command for key, command in KEYS}
@@ -166,6 +167,11 @@ ANIMATIONS = {
     "shy": anim(0.5,
         make_frame("shy"),
         make_frame("shy", (0, 8, "//")),
+    ),
+    "confused": anim(0.5,
+        make_frame("confused", (-1, 9, "?")),
+        make_frame("confused", (-2, 11, "?")),
+        make_frame("confused", (-3, 9, "?")),
     ),
 }
 
@@ -312,6 +318,7 @@ def draw_stats(win, rect, ui):
         ("happiness", data["happiness"], 100, level_color(data["happiness"])),
         ("energy", data["energy"], 100, level_color(data["energy"])),
         ("candy", data["candy"], CANDY_MAX, "accent"),
+        ("gifts", data["gifts"], GIFT_MAX, "accent"),
     )
     gauge_w = max(4, w - 10 - 4)
     for i, (label, value, maximum, color) in enumerate(rows):
@@ -319,11 +326,13 @@ def draw_stats(win, rect, ui):
         put(win, y + i, x + 10, gauge(value, maximum, gauge_w), color)
         put(win, y + i, x + 10 + gauge_w, f"{round(value):>4}")
 
+#    put(win, y + 4, x, f"{'gifts':<10}{data['gifts']}", "accent" if data["gifts"] else None, maxw=w)
+
     status = "awake"
     if data["sleeping"]:
         minutes = max(0, round((data["sleep_started"] + pet.SLEEP_DURATION - ui.now) / 60))
         status = f"zzz... wakes in ~{minutes} min"
-    put(win, y + 5, x, status, "dim", maxw=w)
+    put(win, y + 6, x, status, "dim", maxw=w)
 
 
 def draw_achievements(win, rect, ui):
@@ -477,7 +486,7 @@ def say(ui, text):
 
 
 def refresh_state(ui, force=False):
-    """Reload her state from disk (at most every STATE_REFRESH seconds)."""
+    # reload her state from disk (at most every STATE_REFRESH seconds)
     now = time.time()
     if not force and now - ui.loaded_at < STATE_REFRESH:
         return
