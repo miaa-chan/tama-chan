@@ -5,6 +5,7 @@ import datetime
 import random
 import time
 import art
+from state import MAX_CANDY, MAX_GIFTS
 
 SLEEP_DURATION = 60 * 60
 
@@ -18,9 +19,11 @@ SLEEPY_BELOW = 70            # she only agrees to sleep under this energy
 LOW_ENERGY_THRESHOLD = 30    # too tired to play
 TIRED_THRESHOLD = 20         # too tired to be poked or hugged
 
-# dices 
-TRICK_DICE = random.randint(0, 1)
-CANDY_DICE = random.randint(0, 1)
+# chances. They get rolled every time they're used: dice rolled at import time
+# would be rolled ONCE per run, and the TUI keeps running for a whole session.
+CANDY_CHANCE = 1 / 2         # a feed uses up a candy (if she has any)
+NIGHTMARE_CHANCE = 1 / 6     # she has a nightmare when she goes to sleep
+GIFT_CHANCE = 1 / 4          # playing, poking or hugging her can leave a gift
 
 # command responses
 FEED_MESSAGES = [
@@ -54,18 +57,29 @@ HUG_MESSAGES = [
     "Tama-chan snuggles into the hug. >w<",
 ]
 
-# If trick dice's value is 1
-GOOD_TRICK_MESSAGES = [
-    "Tama-chan went trick-or-treating. She got some candy. :3",
-    "Tama-chan found a house giving a lot of candy and got a whole handful of it. :3",
+# shown when affection (play / poke / hug) leaves a gift behind
+GIFT_FOUND_MESSAGES = [
+    "You slide a wrapped gift toward Tama-chan. <3",
+    "A little gift appeared under the tree! Tama-chan pretends she knows nothing. >.>",
+    "A mysterious gift. Tama-chan looks excited. :3",
+    "You drag a gift out from behind the couch. It's for Tama-chan! :3",
 ]
 
-# If trick dice's value is 0
-BAD_TRICK_MESSAGES = [
-    "Tama-chan went trick-or-treating. Nobody answered the door. :<",
-    "Tama-chan went trick-or-treating. The house was empty. :<",
-    "Tama-chan went trick-or-treating. She knocked... nothing. She returns disappointed. :<",
-    "Tama-chan went trick-or-treating. She got scared by a Halloween decoration and ran away.",
+# what an opened gift can hold. Each one: a few messages + optional effects.
+# candy / happiness / hunger are added to her stats (hunger below 0 = less hungry)
+GIFT_REWARDS = [
+    {"messages": ["You opened the gift. Candy! Tama-chan gets a whole handful of it. :3",
+                  "The gift is full of candy canes! Tama-chan's eyes sparkle. :3"],
+     "candy": 3},
+    {"messages": ["Inside the gift is a tiny scarf. Tama-chan wears it proudly. >:3",
+                  "Inside the gift is a squeaky toy. Tama-chan squeaks it nonstop."],
+     "happiness": 10},
+    {"messages": ["The gift holds a freshly baked cookie. Nom nom nom~"],
+     "hunger": -15},
+    {"messages": ["The gift is just an empty box. Tama-chan is delighted by it anyway. :3"],
+     "happiness": 5},
+    {"messages": ["Inside the gift is a Christmas ornament. Tama-chan hides it... for later. >.>"],
+     "happiness": 5, "candy": 1},
 ]
 
 CANDY_MESSAGES = [
@@ -100,8 +114,7 @@ def tick(data, now=None):
 
     - While she's asleep nothing decays, and she wakes up once SLEEP_DURATION has passed.
     - Only time she was actually AWAKE counts as decay, including the stretch after she woke up on her own.
-    - Stats stay as unrounded floats so frequent check-ins can't swallow the fractions; round only when displaying.
-    """
+    - Stats stay as unrounded floats so frequent check-ins can't swallow the fractions; round only when displaying."""
     now = now or datetime.datetime.now()
     awake_from = _parse_time(data.get("last_tick")) or now
 
@@ -114,29 +127,47 @@ def tick(data, now=None):
 
         data["sleeping"] = False
         data["sleep_started"] = None
+        data["nightmare"] = False
         data["energy"] = 100
         awake_from = max(awake_from, wake_at)
 
     minutes = max(0, (now - awake_from).total_seconds() / 60)
 
     if minutes > 0:
+        old_hunger = data["hunger"]
         data["hunger"] = _clamp(data["hunger"] + minutes * HUNGER_RATE_PER_MIN)
         data["energy"] = _clamp(data["energy"] - minutes * ENERGY_RATE_PER_MIN)
 
-        if data["hunger"] >= NEGLECT_HUNGER_LEVEL:
+        # only the minutes spent AT/ABOVE the neglect level hurt her happiness
+        # (not the whole stretch just because she ended up there)
+        if old_hunger >= NEGLECT_HUNGER_LEVEL:
+            starving = minutes
+        else:
+            starving = minutes - (NEGLECT_HUNGER_LEVEL - old_hunger) / HUNGER_RATE_PER_MIN
+        starving = max(0, min(minutes, starving))
+
+        if starving > 0:
             data["happiness"] = _clamp(
-                data["happiness"] - minutes * NEGLECT_HAPPINESS_RATE_PER_MIN
+                data["happiness"] - starving * NEGLECT_HAPPINESS_RATE_PER_MIN
             )
 
     data["last_tick"] = now.isoformat()
 
 
 def _sleeping_reply(data):
-    """If she's asleep, show her sleeping and return a message; otherwise None."""
+    # If she's asleep, show her sleeping and return a message; otherwise None.
     if data.get("sleeping", False):
         print(art.sleepy)
         return "Shh... Tama-chan is sleeping. zzz..."
     return None
+
+
+def _maybe_gift(data):
+    # affection can leave a gift behind. Returns extra text for the reply ("" = no gift).
+    if data["gifts"] >= MAX_GIFTS or random.random() >= GIFT_CHANCE:
+        return ""
+    data["gifts"] += 1
+    return "\n" + random.choice(GIFT_FOUND_MESSAGES) + " (+1 gift)"
 
 
 # feed
@@ -149,7 +180,7 @@ def feed(data):
         print(art.shy)
         return "Tama-chan isn't hungry yet."
 
-    if (CANDY_DICE == 1) and (data["candy"] > 0):
+    if data["candy"] > 0 and random.random() < CANDY_CHANCE:
         data["hunger"] = _clamp(data["hunger"] - 10)
         data["candy"] = (data["candy"] - 1)
         print(art.happy)
@@ -186,7 +217,7 @@ def play(data):
     data["energy"] = _clamp(data["energy"] - 10)
     data["hunger"] = _clamp(data["hunger"] + 10)
     print(art.excited)
-    return random.choice(PLAY_MESSAGES)
+    return random.choice(PLAY_MESSAGES) + _maybe_gift(data)
 
 
 # sleep
@@ -201,10 +232,37 @@ def sleep(data):
 
     data["sleeping"] = True
     data["sleep_started"] = time.time()
+    data["nightmare"] = random.random() < NIGHTMARE_CHANCE
+
+    if data["nightmare"]:
+        print(art.shy)
+        return "Tama-chan went to sleep... but she's having a nightmare. Wake her up >.<"
 
     print(art.sleepy)
     return "Tama-chan went to sleep. zzz..."
 
+# wake
+def wake(data):
+    if not data.get("sleeping", False):
+        print(art.confused)
+        return "Tama-chan is already awake..."
+
+    # a nightmare is always worth waking her up for, however tired she is
+    if data["nightmare"]:
+        data["sleeping"] = False
+        data["sleep_started"] = None
+        data["nightmare"] = False
+        print(art.loved)
+        return "You woke Tama-chan from a nightmare, she appreciated it :3"
+
+    if data["energy"] <= TIRED_THRESHOLD:
+        print(art.annoyed)
+        return "Tama-chan is too tired to wake up right now, please let her sleep >.<"
+
+    data["sleeping"] = False
+    data["sleep_started"] = None
+    print(art.surprised)
+    return "Tama-chan has been woken up."
 
 # poke
 def poke(data):
@@ -219,7 +277,7 @@ def poke(data):
 
     print(art.happy)
     data["happiness"] = _clamp(data["happiness"] + 5)
-    return random.choice(POKE_MESSAGES)
+    return random.choice(POKE_MESSAGES) + _maybe_gift(data)
 
 
 # hug
@@ -235,25 +293,28 @@ def hug(data):
 
     print(art.loved)
     data["happiness"] = _clamp(data["happiness"] + 5)
-    return random.choice(HUG_MESSAGES)
+    return random.choice(HUG_MESSAGES) + _maybe_gift(data)
 
-# trick
-def trick(data):
+# gifts (open one)
+def gifts(data):
     asleep = _sleeping_reply(data)
     if asleep:
         return asleep
 
-    if data["energy"] <= TIRED_THRESHOLD:
-        print(art.annoyed)
-        data["happiness"] = _clamp(data["happiness"] - 2)
-        return "Tama-chan is too tired to go trick-or-treating."
+    if data["gifts"] < 1:
+        print(art.confused)
+        return "You have no gifts to open... maybe play, poke or hug Tama-chan?"
 
-    if TRICK_DICE == 1:
-        print (art.happy)
-        data["happiness"] = _clamp(data["happiness"] + 5)
-        data["candy"] = (data["candy"] + 3)
-        return random.choice(GOOD_TRICK_MESSAGES)
-    else:
-        print(art.sad)
-        data["happiness"] = _clamp(data["happiness"] - 5)
-        return random.choice(BAD_TRICK_MESSAGES)
+    data["gifts"] -= 1
+    reward = random.choice(GIFT_REWARDS)
+
+    data["happiness"] = _clamp(data["happiness"] + reward.get("happiness", 0))
+    data["hunger"] = _clamp(data["hunger"] + reward.get("hunger", 0))
+    data["candy"] = max(0, min(MAX_CANDY, data["candy"] + reward.get("candy", 0)))
+
+    message = random.choice(reward["messages"])
+    if reward.get("candy"):
+        message += f" (+{reward['candy']} candy)"
+
+    print(art.excited)
+    return message

@@ -44,12 +44,28 @@ WAYLAND_FORTUNES = [
     "Wayland gives applications less power. Your security model approves.",
 ]
 
+# only for xmas, will be removed after 1.4
+XMAS_FORTUNES = [
+    "May your terminal stay warm and your packages stay updated.",
+    "Tama-chan wishes you a cozy Christmas! :3",
+    "The snow is falling, but your uptime remains strong, probably.",
+    "May your Christmas be filled with warmth and fluffy blankets.",
+    "Something cozy awaits you today.",
+    "May your days be merry and your nights peaceful.",
+    "May happiness find its way to your doorstep.",
+    "Even the coldest winter feels warm with a friend.",
+    "Your packages shall remain conflict-free this Christmas.",
+    "No kernel panics shall haunt your Christmas",
+    "Tama-chan stole a Christmas ornament. She denies everything. >.>"
+]
+
 FORTUNES = (
     NORMAL_FORTUNES
     + TUX_FORTUNES
     + LINUX_FORTUNES
     + X11_FORTUNES
     + WAYLAND_FORTUNES
+    + XMAS_FORTUNES
 )
 
 

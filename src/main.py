@@ -10,11 +10,14 @@ import fortune
 import datetime
 import sys
 
-VERSION = "1.2.2"
+VERSION = "b1.3.0"
 
 WELCOME_BACK_LONG_MIN = 180   # 3 hours
 WELCOME_BACK_SHORT_MIN = 30   # 30 minutes
 HUNGRY_FACE_AT = 70
+
+# other names for the same command
+ALIASES = {"gift": "gifts"}
 
 # commands that act on Tama-chan and return a message to print
 ACTIONS = {
@@ -24,7 +27,8 @@ ACTIONS = {
     "play": pet.play,
     "poke": pet.poke,
     "hug": pet.hug,
-    "trick": pet.trick,
+    "gifts": pet.gifts,
+    "wake": pet.wake,
 }
 
 
@@ -46,21 +50,21 @@ def show_status(data, away_minutes=0):
     print(f"  hunger:     {round(data['hunger'])}")
     print(f"  happiness:  {round(data['happiness'])}")
     print(f"  energy:     {round(data['energy'])}")
+    print(f"  gifts:      {data['gifts']}")
     print(f"  sleeping:   {data['sleeping']}")
 
 
-def main():
+def run_command(command):
+    command = ALIASES.get(command, command)
     data = load_state()
     ach = achievements.load_achievements()
 
-    # measured BEFORE this visit gets recorded, for the welcome-back message
+    # measured before this visit gets recorded, for the welcome-back message
     away_minutes = pet.minutes_since_last_seen(data)
 
     was_sleeping = data["sleeping"]
     pet.tick(data)
     woke = was_sleeping and not data["sleeping"]
-
-    command = sys.argv[1].lower() if len(sys.argv) > 1 else "status"
     before = dict(data)  # her state on arrival, so achievements can tell what changed
 
     if command in ACTIONS:
@@ -78,7 +82,7 @@ def main():
 
     elif command == "version":
         print(art.normal)
-        print(f"Tama-chan v{VERSION}")
+        print(f"Tama-chan {VERSION}")
 
     elif command == "update":
         update.run()
@@ -87,7 +91,7 @@ def main():
     else:
         print(art.confused)
         print(f"Tama-chan tilts her head, confused. Unknown command: {command}")
-        print("Try: status, feed, pet, play, sleep, fortune, poke, hug, trick, achievements")
+        print("Try: status, feed, pet, play, sleep, fortune, poke, hug, gifts, wake, achievements, version, update")
         command = "unknown"
 
     if command not in ACTIONS:
@@ -117,6 +121,18 @@ def main():
 
     save_state(data)
     achievements.save_achievements(ach)
+
+def main():
+    command = sys.argv[1].lower() if len(sys.argv) > 1 else None
+
+    if command is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            import tui
+            tui.run(run_command)
+            return
+        command = "status"
+
+    run_command(command)
 
 
 if __name__ == "__main__":
