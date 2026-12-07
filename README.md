@@ -1,8 +1,9 @@
 <div align="center">
 
 ```
+                ~ feed me?
     /\_/\
-   ( o.o )   ~ feed me?
+   ( o.o )
     > ^ <
 ```
 
