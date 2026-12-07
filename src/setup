@@ -1,0 +1,239 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+#  Tama-chan installer  (=^.^=)
+#  A plain POSIX shell replacement for the old Makefile (starting from 1.3.1).
+# ---------------------------------------------------------------------------
+
+set -eu
+
+# ---------------------------------------------------------------------------
+#  Settings
+# ---------------------------------------------------------------------------
+
+# Where the "tama" launcher goes.
+BINDIR=${BINDIR:-/usr/local/bin}
+
+# Install into a staging folder instead of the real system.
+DESTDIR=${DESTDIR:-}
+
+# Where Tama-chan's code and save files live.
+DATADIR="${HOME:?HOME is not set, who are you?!}/.config/tama-chan"
+
+# Tama-chan's files
+FILES="main.py pet.py state.py art.py fortune.py achievements.py update.py tui.py"
+
+# The folder this script lives in, so it works no matter where you run it from.
+SRC_DIR=$(cd "$(dirname "$0")" && pwd)
+
+# Filled in later: either empty, "sudo" or "doas".
+SUDO=""
+
+# ---------------------------------------------------------------------------
+#  Pretty output :3
+# ---------------------------------------------------------------------------
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  ESC=$(printf '\033')
+  PINK="${ESC}[1;35m"
+  GREEN="${ESC}[32m"
+  YELLOW="${ESC}[33m"
+  RED="${ESC}[31m"
+  DIM="${ESC}[2m"
+  RESET="${ESC}[0m"
+else
+  PINK="" GREEN="" YELLOW="" RED="" DIM="" RESET=""
+fi
+
+say() { printf '%s(=^.^=)%s %s\n' "$PINK" "$RESET" "$*"; }
+ok() { printf '%s  [ok]%s %s\n' "$GREEN" "$RESET" "$*"; }
+warn() { printf '%s  [!]%s %s\n' "$YELLOW" "$RESET" "$*" >&2; }
+die() {
+  printf '%s  [x]%s %s (;_;)\n' "$RED" "$RESET" "$*" >&2
+  exit 1
+}
+
+# show a command, then actually run it. Just like "make"
+run() {
+  printf '%s  $ %s%s\n' "$DIM" "$*" "$RESET"
+  "$@"
+}
+
+# ---------------------------------------------------------------------------
+#  Helper functions
+# ---------------------------------------------------------------------------
+
+usage() {
+  cat <<EOF
+${PINK}Tama-chan installer${RESET}  (=^.^=)
+
+Usage: ./setup <command>
+
+Commands:
+  install        Install everything (program files + the 'tama' command)
+  install-data   Only copy the program files to $DATADIR
+  install-bin    Only create the 'tama' command in $BINDIR
+  uninstall      Remove the program, but KEEP Tama-chan's save files
+  purge          Uninstall AND delete her save files (asks first!)
+  help           Show this message
+
+Options (set them as environment variables before the command):
+  BINDIR=/path    Where the 'tama' command goes   (default: /usr/local/bin)
+  DESTDIR=/path   Install into a staging folder   (for packagers)
+  NO_COLOR=1      Plain boring black and white
+
+Example:
+  BINDIR=~/.local/bin ./setup install
+EOF
+}
+
+refuse_sudo() {
+  if [ -n "${SUDO_USER:-}" ]; then
+    die "Don't run this with sudo! Just run './setup $1' and it will ask for your password itself, only where needed."
+  fi
+}
+
+# Decide whether root is needed to write into BINDIR, and pick sudo or doas.
+setup_sudo() {
+  # BINDIR might not exist yet, so go up until a folder that does exist is found.
+  check_dir="$DESTDIR$BINDIR"
+  while [ ! -d "$check_dir" ]; do
+    check_dir=$(dirname "$check_dir")
+  done
+
+  if [ -w "$check_dir" ]; then
+    SUDO=""
+    return 0
+  fi
+
+  if command -v sudo >/dev/null 2>&1; then
+    SUDO=sudo
+  elif command -v doas >/dev/null 2>&1; then
+    SUDO=doas
+  else
+    die "$check_dir needs root, but I can't find sudo or doas. Pick a folder of yours instead: BINDIR=~/.local/bin ./setup install"
+  fi
+  say "$check_dir needs root, $SUDO will be used for that part only."
+}
+
+# Make sure it is sitting next to all the files that are going to be copied.
+check_files() {
+  for f in $FILES; do
+    [ -f "$SRC_DIR/$f" ] || die "Can't find $f next to setup file."
+  done
+}
+
+# ---------------------------------------------------------------------------
+#  All actions
+# ---------------------------------------------------------------------------
+
+# Lives entirely under your home folder, so it never needs root.
+do_install_data() {
+  check_files
+  say "Copying Tama-chan's files to $DESTDIR$DATADIR"
+  run mkdir -p "$DESTDIR$DATADIR"
+  for f in $FILES; do
+    cp "$SRC_DIR/$f" "$DESTDIR$DATADIR/$f"
+    chmod 644 "$DESTDIR$DATADIR/$f"
+    ok "$f"
+  done
+}
+
+# Only this part touches a system folder, so only this part needs root.
+do_install_bin() {
+  setup_sudo
+  say "Creating the 'tama' command in $DESTDIR$BINDIR"
+  run $SUDO mkdir -p "$DESTDIR$BINDIR"
+  printf '%s  $ write the launcher to %s%s\n' "$DIM" "$DESTDIR$BINDIR/tama" "$RESET"
+  printf '#!/bin/sh\nexec python3 "%s/main.py" "$@"\n' "$DATADIR" |
+    $SUDO tee "$DESTDIR$BINDIR/tama" >/dev/null
+
+  run $SUDO chmod 755 "$DESTDIR$BINDIR/tama"
+}
+
+# Installs Tama-chan.
+do_install() {
+  do_install_data
+  do_install_bin
+
+  echo
+  say "Installed! Run 'tama' from anywhere. Have fun, and take care of her! <3"
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    warn "I can't find python3 on this machine. Tama-chan needs it to wake up!"
+  fi
+
+  if [ -z "$DESTDIR" ]; then
+    case ":$PATH:" in
+    *":$BINDIR:"*) ;;
+    *) warn "$BINDIR isn't on your PATH, so 'tama' won't be found yet." ;;
+    esac
+  fi
+}
+
+# Uninstall but keeps Tama-chan's save files.
+do_uninstall() {
+  setup_sudo
+  say "Removing Tama-chan..."
+  run $SUDO rm -f "$DESTDIR$BINDIR/tama"
+  for f in $FILES; do
+    rm -f "$DESTDIR$DATADIR/$f"
+  done
+  rm -rf "$DESTDIR$DATADIR/__pycache__"
+  rmdir "$DESTDIR$DATADIR" 2>/dev/null || true
+
+  if [ -d "$DESTDIR$DATADIR" ]; then
+    say "Tama-chan removed. Her save files are still safe in $DESTDIR$DATADIR <3"
+  else
+    say "Tama-chan removed. Bye bye... (._.)/"
+  fi
+}
+
+# Uninstall AND delete her save files.
+do_purge() {
+  if [ "${1:-}" != "--yes" ]; then
+    warn "This deletes Tama-chan's save files FOREVER. She will be gone. :("
+    printf '  Type "yes" to continue: '
+    answer=""
+    read -r answer || true
+    if [ "$answer" != "yes" ]; then
+      say "Phew, nothing was deleted. She's safe! :3"
+      exit 0
+    fi
+  fi
+
+  do_uninstall
+  run rm -rf "$DESTDIR$DATADIR"
+  say "Everything is gone. Goodbye, Tama-chan... (T_T)"
+}
+
+# ---------------------------------------------------------------------------
+#  Installer logic
+# ---------------------------------------------------------------------------
+
+main() {
+  command=${1:-help}
+
+  case "$command" in
+  help | -h | --help)
+    usage
+    return 0
+    ;;
+  esac
+
+  refuse_sudo "$command"
+
+  case "$command" in
+  install) do_install ;;
+  install-data) do_install_data ;;
+  install-bin) do_install_bin ;;
+  uninstall) do_uninstall ;;
+  purge) do_purge "${2:-}" ;;
+  *)
+    warn "I don't know the command '$command'."
+    usage
+    exit 1
+    ;;
+  esac
+}
+
+main "$@"
