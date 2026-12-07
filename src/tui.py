@@ -27,6 +27,7 @@ import achievements
 import art
 import pet
 from state import load_state
+from main import VERSION
 
 try:
     locale.setlocale(locale.LC_ALL, "")
@@ -431,7 +432,7 @@ def draw_frame(win, h, w, rules):
         put(win, y, 0, "│", "accent")
         put(win, y, w - 1, "│", "accent")
     put(win, bottom, 0, "╰" + "─" * (w - 2) + "╯", "accent")
-    put(win, 0, 2, "┤ ♡ tama-chan ♡ ├", "accent", bold=True)
+    put(win, 0, 2, f"┤ ♡ tama-chan {VERSION} ♡ ├", "accent", bold=True)
 
     for rule in rules:                            # vertical dividers first, then horizontal
         if rule[0] == "v":
