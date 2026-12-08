@@ -8,7 +8,7 @@ Here's all the planned updates for this year:
 ## November
 Bug fixes and QOL updates only, will be too busy that month :(
 ## December
-* v1.3 -  Christmas update (TUI added here)
+✅ v1.3 -  Christmas update (TUI added here)
 * v1.4 - New Year update
 
 ## After 2026
