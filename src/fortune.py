@@ -12,39 +12,10 @@ NORMAL_FORTUNES = [
     "Sometimes the best solution is to turn it off and turn it back on.",
     "You should probably read the documentation.",
     "Perhaps you should finish your existing projects.",
+    "Your uptime resets every day. Tama-chan's love for you does not. :3"
 ]
 
-TUX_FORTUNES = [
-    "Tux approves of your terminal usage.",
-    "Tux is not responsible for what happens after sudo.",
-    "Tux is watching. He's always watching.",
-    "A penguin walks into your terminal. He already has root.",
-    "Tux does not judge your distro. He has standards, so do I. :3",
-    "Tux says your system is fine. Do not reboot.",
-    "Tux strongly recommends never removing 'The French Language Pack'. Your computer will appreciate it."
-]
-
-LINUX_FORTUNES = [
-    "Linux is free. Your time debugging it isn't.",
-    "Linux gives you freedom. It also gives you a lot of configuration files. Lots of them.",
-    "Your package manager has a plan. You probably shouldn't ask what it is.",
-    "Linux wisdom: if it works, document what you changed, even if you changed nothing.",
-    "You wanted a simple system. You now have full control over it.",
-]
-
-X11_FORTUNES = [
-    "X11 has been around for decades. It has seen things.",
-    "X11: It works. That is enough.",
-    "X11 doesn't need your fancy new protocols. It has suffering.",
-]
-
-WAYLAND_FORTUNES = [
-    "Wayland is the future. The future is still being implemented.",
-    "Wayland has arrived. Your ancient X11 app has not.",
-    "Wayland gives applications less power. Your security model approves.",
-]
-
-# only for xmas, will be removed after 1.4
+# only for xmas and new year, will be removed after 1.5
 XMAS_FORTUNES = [
     "May your terminal stay warm and your packages stay updated.",
     "Tama-chan wishes you a cozy Christmas! :3",
@@ -59,13 +30,22 @@ XMAS_FORTUNES = [
     "Tama-chan stole a Christmas ornament. She denies everything. >.>"
 ]
 
+NEW_YEAR_FORTUNES = [
+    "Your New Year's resolution is to finish your existing projects. Tama-chan has her doubts.",
+    "New year, new bugs. :3",
+    "This year you will finally document your code. Probably.",
+    "Your 2027 will compile on the first try. Once. Enjoy it.",
+    "May your kernel stay unpanicked and your dotfiles backed up this year.",
+    "Tama-chan is trying to eat twelve grapes at midnight. She is not winning. :3",
+    "Whatever you do this year, Tama-chan will be here, waiting for her snack. <3",
+    "Tama-chan looked at the fireworks through the window. She wants you to know she was brave. >.>",
+    "Tama-chan stayed up until midnight. She is now asleep on your keyboard. zzz..."
+]
+
 FORTUNES = (
     NORMAL_FORTUNES
-    + TUX_FORTUNES
-    + LINUX_FORTUNES
-    + X11_FORTUNES
-    + WAYLAND_FORTUNES
     + XMAS_FORTUNES
+    + NEW_YEAR_FORTUNES
 )
 
 

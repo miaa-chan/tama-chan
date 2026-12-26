@@ -10,7 +10,9 @@ import fortune
 import datetime
 import sys
 
-VERSION = "1.3.1"
+
+VERSION = "1.4.0"
+
 
 WELCOME_BACK_LONG_MIN = 180   # 3 hours
 WELCOME_BACK_SHORT_MIN = 30   # 30 minutes
