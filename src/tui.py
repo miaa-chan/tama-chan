@@ -92,6 +92,37 @@ KEYS = [
 ]
 COMMAND_FOR_KEY = {ord(key): command for key, command in KEYS}
 
+DECORATIONS = [
+    {
+        "name": "newyear",
+        "season": ((12, 25), (1, 15)),     # (month, day)
+        "color": "good",
+        "delay": 0.8,
+        "frames": [
+            ["~ ' o ~ . * ", " . * ~ ' o ~ "],
+            ["' o ~ . * ~ ", " * ~ ' o ~ . "],
+        ],
+        "confetti": True,
+        "hat": True,
+    },
+]
+
+
+def season_active(season, today):
+    start, end = season
+    now = (today.month, today.day)
+    if start <= end:
+        return start <= now <= end
+    return now >= start or now <= end
+
+
+def active_decoration(today):
+    forced = os.environ.get("TAMA_SEASON")
+    for deco in DECORATIONS:
+        active = (forced == deco["name"]) if forced is not None else season_active(deco["season"], today)
+        if active:
+            return deco
+    return None
 
 # ====================================================================
 # 3. animations
@@ -124,13 +155,16 @@ def make_frame(face, *extras, dy=0):
 
     canvas = [[" "] * ANIM_W for _ in range(ANIM_H)]
     sprite = [(i, 0, line) for i, line in enumerate(FACES[face])]
-    for row, col, text in sprite + list(extras):          # extras are drawn over the face
+    hat = [(-2, 3, "*"), (-1, 2, "/_\\")] if (_deco and _deco.get("hat")) else []
+
+    for row, col, text in sprite + hat + list(extras):          # extras are drawn over the face
         for i, char in enumerate(text):
             y, x = SPRITE_ROW + dy + row, SPRITE_COL + col + i
             if char != " " and 0 <= y < ANIM_H and 0 <= x < ANIM_W:
                 canvas[y][x] = char
     return ["".join(line) for line in canvas]
 
+_deco = active_decoration(datetime.date.today())
 
 ANIMATIONS = {
     "idle": anim(0.4, *[make_frame("normal")] * 6, make_frame("sleepy")),    # blinks
@@ -199,43 +233,8 @@ def animation_frame(animation, elapsed):
     frames = animation["frames"]
     return frames[int(elapsed / animation["delay"]) % len(frames)]
 
-
 # ====================================================================
-# 4. decorations (seasonal)
-# ====================================================================
-
-DECORATIONS = [
-    {
-        "name": "christmas",
-        "season": ((12, 1), (12, 31)),     # (month, day)
-        "color": "good",
-        "delay": 0.8,
-        "frames": [
-            ["o-*-o-+-", " .   *   . "],
-            ["+-o-*-o-", "  *   .   *"],
-        ],
-    },
-]
-
-
-def season_active(season, today):
-    start, end = season
-    now = (today.month, today.day)
-    if start <= end:
-        return start <= now <= end
-    return now >= start or now <= end
-
-
-def active_decoration(today):
-    forced = os.environ.get("TAMA_SEASON")
-    for deco in DECORATIONS:
-        active = (forced == deco["name"]) if forced is not None else season_active(deco["season"], today)
-        if active:
-            return deco
-    return None
-
-# ====================================================================
-# 5. drawing helpers
+# 4. drawing helpers
 # ====================================================================
 
 def put(win, y, x, text, color=None, bold=False, maxw=None):
@@ -276,7 +275,7 @@ def header(win, rect, text):
 
 
 # ====================================================================
-# 6. regions: one draw function per area of the screen
+# 5. regions: one draw function per area of the screen
 # ====================================================================
 
 def draw_decoration(win, rect, ui):
@@ -289,6 +288,20 @@ def draw_decoration(win, rect, ui):
     for i, row in enumerate(rows[:h]):
         put(win, y + i, x, (row * (w // len(row) + 1))[:w], deco["color"])
 
+# for ney year
+COLORS = ("accent", "warn", "good", "dim")
+CONFETTI = [
+    (i * 11 % ANIM_W, 1.5 + (i * 13 % 10) / 6, i * 7 % ANIM_H, "~'.o*"[i % 5], COLORS[i % 4])
+    for i in range(18)
+]
+
+def draw_confetti(win, top, left, ui):
+    for col, speed, offset, char, color in CONFETTI:
+        row = int(ui.now * speed + offset) % ANIM_H     # side-to-side sway
+        x = col + int(ui.now * 2 + col) % 3-1
+
+        if 0 <= x < ANIM_W and ui.frame[row][x] == " ":     # prevents painting over her
+            put(win, top + row, left + x, char, color)
 
 def draw_stage(win, rect, ui):
     y, x, h, w = rect
@@ -298,6 +311,9 @@ def draw_stage(win, rect, ui):
     left = x + (w - ANIM_W) // 2
     for i, line in enumerate(ui.frame):
         put(win, top + i, left, line, "accent")
+    deco = active_decoration(datetime.date.today())
+    if deco and deco.get("confetti"):
+        draw_confetti(win, top, left, ui)
 
 
 def draw_dialogue(win, rect, ui):
@@ -372,7 +388,7 @@ REGIONS = {
 
 
 # ====================================================================
-# 7. layout
+# 6. layout
 # ====================================================================
 
 def split_center(inner_h):
@@ -421,7 +437,7 @@ def layout_compact(h, w):
     return regions, rules
 
 # ====================================================================
-# 8. window frame
+# 7. window frame
 # ====================================================================
 
 def draw_frame(win, h, w, rules):
@@ -459,7 +475,7 @@ def footer_text(width):
 
 
 # ====================================================================
-# 9. glue + main loop
+# 8. glue + main loop
 # ====================================================================
 
 def run_captured(run_command, command):
