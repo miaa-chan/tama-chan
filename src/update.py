@@ -9,8 +9,8 @@ import tempfile
 REPO = "https://github.com/miaa-chan/tama-chan.git"
 
 def run():
-    if not (shutil.which("git") and shutil.which("make")):
-        print("Tama-chan needs git and make to update. :<")
+    if not shutil.which("git"):
+        print("Tama-chan needs git to update. :<")
         return
 
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
@@ -18,7 +18,7 @@ def run():
         try:
             subprocess.run(["git", "clone", "--depth", "1", "-q", REPO, tmp],
                            check=True, timeout=60, env=env)
-            subprocess.run(["./setup", "install-data"], cwd=os.path.join(tmp, "src"), check=True)
+            subprocess.run(["sh", "setup", "install-data"], cwd=os.path.join(tmp, "src"), check=True)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             print("Update failed... her old files are safe though! :<")
             return
